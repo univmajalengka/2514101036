@@ -1,0 +1,262 @@
+================================================================================
+LAPORAN PRAKTIKUM PEMROGRAMAN WEB
+DETEKSI DAN PENANGANAN ERROR PADA APLIKASI PENDAFTARAN SISWA BARU
+(Penerapan Guidelines & Best Practices dalam Debugging PHP dan MySQL)
+================================================================================
+
+Nama Mahasiswa     : Sergia Aggassy
+NPM                : 2514101036
+Kelas / Mata Kuliah: 3B / Pengembangan Aplikasi Berbasis Web
+
+--------------------------------------------------------------------------------
+1. PENDAHULUAN & TUJUAN PRAKTIKUM
+--------------------------------------------------------------------------------
+Praktikum ini bertujuan untuk melatih kemampuan pelacakan kesalahan (debugging) 
+serta penerapan standar penulisan kode yang baik (coding guidelines and best 
+practices) pada aplikasi web dinamis berbasis PHP dan basis data MySQL. 
+
+Pengujian dilakukan terhadap empat komponen utama aplikasi pendaftaran siswa 
+baru, yaitu:
+- calon_siswa.sql (skrip struktur tabel basis data)
+- koneksi.php (berkas koneksi basis data)
+- form-daftar.php (berkas antarmuka formulir)
+- proses-pendaftaran-2.php (berkas pemrosesan data)
+
+--------------------------------------------------------------------------------
+2. IDENTIFIKASI ERROR MESSAGE & ANALISIS PENYEBAB
+--------------------------------------------------------------------------------
+Setelah seluruh berkas disalin ke direktori server lokal (htdocs) dan dijalankan 
+melalui peramban web serta phpMyAdmin, ditemukan sejumlah kesalahan sintaksis, 
+logika pemrograman, dan struktur markup sebagai berikut:
+
+=== A. Skrip Basis Data (calon_siswa.sql) ===
+
+1. Lokasi Kode : CREATE TABLE calon siswa & `sekolah asal`
+   Error Msg   : #1064 - You have an error in your SQL syntax near 'siswa (...'
+   Penjelasan  : Nama tabel mengandung spasi tanpa tanda backtick, dan nama 
+                 kolom menggunakan spasi padahal di PHP dipanggil dengan garis 
+                 bawah.
+   Perbaikan   : Ubah menjadi `calon_siswa` dan `sekolah_asal`.
+
+2. Lokasi Kode : `agama VARCHAR(16)
+   Error Msg   : #1064 - You have an error in your SQL syntax near 'VARCHAR(16)...'
+   Penjelasan  : Kurang tanda backtick penutup setelah nama kolom agama.
+   Perbaikan   : Perbaiki menjadi `agama` VARCHAR(16).
+
+3. Lokasi Kode : AUTO INCREMENT & ENGINE-InnoDB
+   Error Msg   : #1064 - You have an error in your SQL syntax near 'INCREMENT...'
+   Penjelasan  : Kata kunci SQL tidak boleh dipisah spasi atau tanda hubung.
+   Perbaikan   : Ubah menjadi AUTO_INCREMENT dan ENGINE=InnoDB.
+
+4. Lokasi Kode : COLLATE='latinl swedish_ci'
+   Error Msg   : #1273 - Unknown collation: 'latinl swedish_ci'
+   Penjelasan  : Kesalahan ketik huruf 'l' dan spasi pada nama collation.
+   Perbaikan   : Seharusnya menggunakan angka '1' dan garis bawah: 
+                 'latin1_swedish_ci'.
+
+5. Lokasi Kode : AUTO INCREMENT $=13$
+   Error Msg   : #1064 - You have an error in your SQL syntax near '$=13$'
+   Penjelasan  : Terdapat simbol $ yang tidak valid dalam sintaks SQL.
+   Perbaikan   : Hapus simbol tersebut dan ubah menjadi AUTO_INCREMENT=1.
+
+
+=== B. Berkas Koneksi Basis Data (koneksi.php) ===
+
+1. Lokasi Kode : Baris 1: ?> sebelum <?php
+   Error Msg   : Warning: Cannot modify header information - headers already sent
+   Penjelasan  : Tag penutup PHP di baris pertama tercetak sebagai teks HTML ke 
+                 layar sebelum proses redirect HTTP dijalankan.
+   Perbaikan   : Hapus tag ?> di awal berkas.
+
+2. Lokasi Kode : $password = "12345";
+   Error Msg   : Warning: mysqli_connect(): (HY000/1045): Access denied for user 
+                 'root'@'localhost'
+   Penjelasan  : Konfigurasi default server lokal (XAMPP/Laragon) menggunakan 
+                 kata sandi kosong untuk pengguna root.
+   Perbaikan   : Ubah menjadi $password = "";.
+
+3. Lokasi Kode : if(!$db){ } die(...);
+   Error Msg   : Program langsung berhenti dan mencetak "Gagal terhubung dengan 
+                 database"
+   Penjelasan  : Fungsi die() diletakkan di luar kurung kurawal blok if(!$db), 
+                 sehingga selalu dieksekusi meskipun koneksi berhasil.
+   Perbaikan   : Pindahkan die() ke dalam blok kurung kurawal if.
+
+
+=== C. Berkas Pemrosesan Data (proses-pendaftaran-2.php) ===
+
+1. Lokasi Kode : sekolah = $_POST['sekolah_asal'];
+   Error Msg   : Parse error: syntax error, unexpected token "="
+   Penjelasan  : Penulisan variabel PHP wajib diawali simbol dolar ($).
+   Perbaikan   : Perbaiki menjadi $sekolah = $_POST['sekolah_asal'];.
+
+2. Lokasi Kode : header('Location: ...') di luar blok if-else
+   Error Msg   : Not Found (404): /indek.ph was not found on this server
+   Penjelasan  : Blok if($query) dan else dibiarkan kosong sehingga kedua 
+                 perintah header() dijalankan berurutan, dan terdapat salah 
+                 ketik nama berkas indek.ph.
+   Perbaikan   : Masukkan masing-masing header() ke dalam bloknya serta 
+                 perbaiki nama file tujuan menjadi index.php.
+
+3. Lokasi Kode : die("Akses dilarang..."); di luar else
+   Error Msg   : Skrip berhenti sebelum pengalihan halaman selesai
+   Penjelasan  : Perintah die() berada di luar blok else utama.
+   Perbaikan   : Pindahkan ke dalam kurung kurawal else agar hanya aktif jika 
+                 halaman diakses langsung tanpa menekan tombol daftar.
+
+4. Lokasi Kode : $_POST['jenis_kelamin'] tidak dipilih
+   Error Msg   : Warning: Undefined array key "jenis_kelamin"
+   Penjelasan  : Tombol radio yang tidak dipilih tidak mengirimkan indeks ke 
+                 array $_POST.
+   Perbaikan   : Gunakan operator null coalescing ($_POST['jenis_kelamin'] ?? '') 
+                 dan tambahkan atribut required di HTML.
+
+
+=== D. Berkas Formulir Antarmuka (form-daftar.php) ===
+
+1. Lokasi Kode : <DOCTYPE > & posisi <title>
+   Jenis Error : HTML Validation / Structural Error
+   Penjelasan  : Deklarasi dokumen tidak valid dan tag <title> diletakkan di 
+                 dalam <body>.
+   Perbaikan   : Perbaiki menjadi <!DOCTYPE html> dan pindahkan <title> ke 
+                 dalam <head>.
+
+2. Lokasi Kode : Urutan </form> dan </fieldset>
+   Jenis Error : Improper Tag Nesting
+   Penjelasan  : Tag <form> ditutup lebih dahulu daripada <fieldset> yang ada di 
+                 dalamnya.
+   Perbaikan   : Tutup </fieldset> terlebih dahulu baru </form>.
+
+3. Lokasi Kode : Tag <p></p> kosong
+   Jenis Error : Semantic & Layout Guideline Violation
+   Penjelasan  : Terdapat paragraf kosong sebelum input Agama, sementara input 
+                 Agama tidak dibungkus paragraf.
+   Perbaikan   : Bungkus input Agama dengan tag <p>...</p> yang rapi.
+
+--------------------------------------------------------------------------------
+3. KODE HASIL PERBAIKAN (SESUAI BEST PRACTICES)
+--------------------------------------------------------------------------------
+Berikut adalah keseluruhan kode sumber yang telah diperbaiki dan diuji coba 
+hingga data pendaftaran berhasil tersimpan ke dalam tabel calon_siswa:
+
+--- 1. Skrip Tabel (calon_siswa.sql) ---
+CREATE TABLE `calon_siswa` (
+  `id` INT(11) NOT NULL AUTO_INCREMENT,
+  `nama` VARCHAR(64) NOT NULL,
+  `alamat` VARCHAR(255) NOT NULL,
+  `jenis_kelamin` VARCHAR(16) NOT NULL,
+  `agama` VARCHAR(16) NOT NULL,
+  `sekolah_asal` VARCHAR(64) NOT NULL,
+  PRIMARY KEY (`id`)
+) COLLATE='latin1_swedish_ci' ENGINE=InnoDB AUTO_INCREMENT=1;
+
+
+--- 2. Berkas Koneksi (koneksi.php) ---
+<?php
+$server = "localhost";
+$user = "root";
+$password = "";
+$nama_database = "pendaftaran_siswa";
+
+$db = mysqli_connect($server, $user, $password, $nama_database);
+
+if (!$db) {
+    die("Gagal terhubung dengan database: " . mysqli_connect_error());
+}
+?>
+
+
+--- 3. Berkas Formulir Pendaftaran (form-daftar.php) ---
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Formulir Pendaftaran Siswa Baru | SMK Coding</title>
+</head>
+<body>
+    <header>
+        <h3>Formulir Pendaftaran Siswa Baru</h3>
+    </header>
+    <form action="proses-pendaftaran-2.php" method="POST">
+        <fieldset>
+            <p>
+                <label for="nama">Nama: </label>
+                <input type="text" name="nama" id="nama" placeholder="nama lengkap" required />
+            </p>
+            <p>
+                <label for="alamat">Alamat: </label>
+                <textarea name="alamat" id="alamat" required></textarea>
+            </p>
+            <p>
+                <label>Jenis Kelamin: </label>
+                <label><input type="radio" name="jenis_kelamin" value="laki-laki" required> Laki-laki</label>
+                <label><input type="radio" name="jenis_kelamin" value="perempuan"> Perempuan</label>
+            </p>
+            <p>
+                <label for="agama">Agama: </label>
+                <select name="agama" id="agama">
+                    <option>Islam</option>
+                    <option>Kristen</option>
+                    <option>Hindu</option>
+                    <option>Budha</option>
+                    <option>Atheis</option>
+                </select>
+            </p>
+            <p>
+                <label for="sekolah_asal">Sekolah Asal: </label>
+                <input type="text" name="sekolah_asal" id="sekolah_asal" placeholder="nama sekolah" required />
+            </p>
+            <p>
+                <input type="submit" value="Daftar" name="daftar" />
+            </p>
+        </fieldset>
+    </form>
+</body>
+</html>
+
+
+--- 4. Berkas Pemrosesan Data (proses-pendaftaran-2.php) ---
+<?php
+include("koneksi.php");
+
+if (isset($_POST['daftar'])) {
+    $nama    = mysqli_real_escape_string($db, $_POST['nama']);
+    $alamat  = mysqli_real_escape_string($db, $_POST['alamat']);
+    $jk      = mysqli_real_escape_string($db, $_POST['jenis_kelamin'] ?? '');
+    $agama   = mysqli_real_escape_string($db, $_POST['agama']);
+    $sekolah = mysqli_real_escape_string($db, $_POST['sekolah_asal']);
+
+    $sql = "INSERT INTO calon_siswa (nama, alamat, jenis_kelamin, agama, sekolah_asal) 
+            VALUES ('$nama', '$alamat', '$jk', '$agama', '$sekolah')";
+    $query = mysqli_query($db, $sql);
+
+    if ($query) {
+        header('Location: index.php?status=sukses');
+    } else {
+        header('Location: index.php?status=gagal');
+    }
+    exit;
+} else {
+    die("Akses dilarang...");
+}
+?>
+
+--------------------------------------------------------------------------------
+4. KESIMPULAN & BEST PRACTICES TAMBAHAN
+--------------------------------------------------------------------------------
+1. Konsistensi Penamaan: 
+   Penamaan tabel dan kolom pada basis data harus seragam (menggunakan 
+   snake_case tanpa spasi) dan sesuai dengan nama kolom yang dipanggil pada 
+   kueri PHP.
+
+2. Validasi Alur Kontrol: 
+   Penempatan blok kurung kurawal pada struktur percabangan if-else dan fungsi 
+   penghentian skrip seperti die() atau exit harus diperiksa dengan teliti 
+   agar logika tidak berjalan di luar kondisi yang diharapkan.
+
+3. Keamanan Kueri SQL: 
+   Sebagai penerapan best practices keamanan aplikasi web, masukan pengguna 
+   dari formulir disanitasi terlebih dahulu menggunakan fungsi 
+   mysqli_real_escape_string() (atau Prepared Statements) guna mencegah 
+   serangan SQL Injection.
+================================================================================
